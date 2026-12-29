@@ -30,6 +30,7 @@ jobs:
           az policy definition create \
             --name "deny-storage-public-blob-custom" \
             --display-name "Deny Storage Public Blob Access (PaC)" \
+            --mode Indexed \
             --rules @policies/deny-public-blob.json \
             --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}" \
             --output none
