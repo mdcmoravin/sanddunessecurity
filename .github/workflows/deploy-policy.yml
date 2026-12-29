@@ -1,0 +1,43 @@
+name: Deploy Azure Policy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'policies/**'
+      - '.github/workflows/deploy-policy.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  apply-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create or update policy definition & assignment
+        env:
+          SCOPE: ${{ vars.POLICY_SCOPE }}
+        run: |
+          az policy definition create \
+            --name "deny-storage-public-blob-custom" \
+            --display-name "Deny Storage Public Blob Access (PaC)" \
+            --rules @policies/deny-public-blob.json \
+            --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}" \
+            --output none
+
+          az policy assignment create \
+            --name "deny-public-blob-pac" \
+            --display-name "Deny Storage Public Blob Access (PaC)" \
+            --policy "deny-storage-public-blob-custom" \
+            --scope "$SCOPE" \
+            --enforcement-mode Default \
+            --output none
