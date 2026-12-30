@@ -18,9 +18,8 @@ jobs:
         run: |
           cat << 'EOF' > /tmp/azure-storage-public-blob.yml
           rules:
-            # 1. ARM JSON / Bicep / YAML templates
             - id: azure-iac-storage-public-blob
-              languages: [json, yaml, generic]
+              languages: [generic]
               message: >-
                 Public blob access is enabled on an Azure Storage Account, violating central
                 policy 'deny-storage-public-blob-custom'. Set allowBlobPublicAccess to false.
@@ -33,7 +32,6 @@ jobs:
                   - "*.yaml"
               pattern-regex: (?i)(allowBlobPublicAccess|publicBlobAccess)["']?\s*[:=]\s*true\b
 
-            # 2. Terraform (azurerm_storage_account)
             - id: azure-terraform-storage-public-blob
               languages: [hcl]
               message: >-
@@ -48,7 +46,6 @@ jobs:
                       ...
                     }
 
-            # 3. Azure CLI / Shell / GitHub Actions scripts
             - id: azure-cli-storage-public-blob
               languages: [bash, sh, yaml, generic]
               message: >-
@@ -57,7 +54,6 @@ jobs:
               severity: ERROR
               pattern-regex: --allow-blob-public-access(?:=|\s+)true\b
 
-            # 4. Python SDK (azure-mgmt-storage)
             - id: azure-python-sdk-storage-public-blob
               languages: [python]
               message: >-
@@ -72,7 +68,6 @@ jobs:
                     StorageAccountUpdateParameters(..., allow_blob_public_access=True, ...)
                 - pattern: $OBJ.allow_blob_public_access = True
 
-            # 5. Java SDK (azure-resourcemanager-storage)
             - id: azure-java-sdk-storage-public-blob
               languages: [java]
               message: >-
@@ -87,29 +82,25 @@ jobs:
           EOF
 
       - name: Scan PR with Central Semgrep Rules
-        uses: returntocorp/semgrep-action@v1
-        with:
-          config: /tmp/azure-storage-public-blob.yml
-        env:
-          SEMGREP_REPO_DISPLAY_NAME: ${{ github.repository }}
+        run: |
+          pip install --quiet semgrep
+          semgrep scan --config /tmp/azure-storage-public-blob.yml --error .
 
       - name: Post Security Violation Notice on PR
         if: failure()
         uses: actions/github-script@v7
         with:
           script: |
-            const body = [
-              '### Blocked by Central Security Governance (`sanddunessecurity`)',
-              'This Pull Request enables **public blob access** on an Azure Storage Account (IaC, CLI, Python, or Java SDK), violating central policy `deny-storage-public-blob-custom`.',
-              '',
-              '**Required Remediation:**',
-              '- Open the failed **Scan PR with Central Semgrep Rules** check for the exact file and line.',
-              '- Set public blob access to `false` (`allowBlobPublicAccess: false` / `allow_blob_public_access=False` / `withAllowBlobPublicAccess(false)`).'
-            ].join('\n');
-
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body
+              body: [
+                '### Blocked by Central Security Governance (`sanddunessecurity`)',
+                'This Pull Request enables **public blob access** on an Azure Storage Account, violating central policy `deny-storage-public-blob-custom`.',
+                '',
+                '**Required Remediation:**',
+                '- Open the failed **Scan PR with Central Semgrep Rules** check for the exact file and line.',
+                '- Set public blob access to `false` (`allowBlobPublicAccess: false`).'
+              ].join('\n')
             });
