@@ -19,7 +19,7 @@ jobs:
           cat << 'EOF' > /tmp/azure-storage-public-blob.yml
           rules:
             - id: azure-iac-storage-public-blob
-              languages: [generic]
+              languages: [regex]
               message: >-
                 Public blob access is enabled on an Azure Storage Account, violating central
                 policy 'deny-storage-public-blob-custom'. Set allowBlobPublicAccess to false.
@@ -47,7 +47,7 @@ jobs:
                     }
 
             - id: azure-cli-storage-public-blob
-              languages: [bash, sh, yaml, generic]
+              languages: [regex]
               message: >-
                 Azure CLI command enables public blob access (--allow-blob-public-access true),
                 violating central policy 'deny-storage-public-blob-custom'.
